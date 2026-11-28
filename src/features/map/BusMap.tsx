@@ -84,7 +84,7 @@ export function BusMap({ buses, stops = [], className = 'h-64' }: { buses: MapBu
         icon: L.divIcon({
           className: '',
           iconSize: [0, 0],
-          html: `<div class="navia-bus${b.stale ? ' is-stale' : ''}"><img src="/brand/gota/navia.webp" alt="" /><span>${escapeHtml(b.label)}</span></div>`,
+          html: `<div class="navia-bus${b.stale ? ' is-stale' : ''}"><img src="/brand/navia/cabeza.webp" alt="" /><span>${escapeHtml(b.label)}</span></div>`,
         }),
       }).addTo(layer.current);
     }

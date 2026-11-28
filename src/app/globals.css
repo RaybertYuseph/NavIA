@@ -10,7 +10,7 @@
   --color-brand-500: #0ea5e9;
   --color-brand-600: #0284c7;
   --color-brand-700: #0369a1;
-  --color-ink: #0b1b3a;
+  --color-ink: #0b1440;
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
@@ -102,8 +102,9 @@ body {
   box-shadow: inset 0 0 0 1px rgb(203 213 225);
 }
 
+/* Palabra "NavIA" y titulares de marca: mismo degradado del logo y del material POP. */
 .brand-text {
-  background: linear-gradient(90deg, #0ea5e9, #22d3ee 45%, #6366f1);
+  background: linear-gradient(100deg, #1546b0 0%, #1f7be0 45%, #29b6f6 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -114,10 +115,15 @@ body {
   box-shadow: 0 12px 32px -12px rgb(14 165 233 / 0.6);
 }
 
-/* NavIA gota: los orígenes en px son coordenadas del dibujo (viewBox 430×522). */
+/* NavIA gota (imagen oficial). El origen de cada animación lo fija el componente (los pies). */
 @keyframes gota-bob {
   0%, 100% { transform: translateY(0) scale(1, 1); }
   50% { transform: translateY(-12px) scale(0.985, 1.015); }
+}
+@keyframes gota-happy {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  40% { transform: translateY(-22px) scale(0.98, 1.03) rotate(-2deg); }
+  70% { transform: translateY(-6px) rotate(1deg); }
 }
 @keyframes gota-shadow {
   50% { transform: scale(0.85); opacity: 0.7; }
@@ -126,28 +132,33 @@ body {
   0%, 100% { transform: translateY(0) rotate(-3deg); }
   50% { transform: translateY(-18px) rotate(3deg); }
 }
-@keyframes gota-hand {
-  0%, 100% { transform: rotate(0); }
-  50% { transform: rotate(-10deg); }
+@keyframes gota-talk {
+  0%, 100% { transform: scale(1, 1); }
+  25% { transform: scale(1.015, 0.975); }
+  50% { transform: scale(0.99, 1.02); }
+  75% { transform: scale(1.01, 0.985); }
 }
 @keyframes gota-point {
-  0%, 100% { transform: rotate(-22deg) translateY(-6px); }
-  50% { transform: rotate(-12deg) translateY(-14px); }
+  0%, 100% { transform: rotate(4deg) translateY(-4px); }
+  50% { transform: rotate(7deg) translateY(-12px); }
 }
-@keyframes gota-blink {
-  0%, 93%, 100% { transform: scaleY(1); }
-  96% { transform: scaleY(0.1); }
+@keyframes gota-mouth {
+  0%, 100% { opacity: 0.25; }
+  30% { opacity: 0.95; }
+  55% { opacity: 0.4; }
+  80% { opacity: 0.85; }
 }
 @keyframes agent-pulse {
   0%, 100% { opacity: 0.6; }
   50% { opacity: 1; }
 }
-.gota-bob { animation: gota-bob 2.8s ease-in-out infinite; transform-origin: 215px 500px; }
-.gota-shadow { animation: gota-shadow 2.8s ease-in-out infinite; transform-origin: 215px 505px; }
-.gota-walk { animation: gota-walk 0.44s ease-in-out infinite; transform-origin: 215px 500px; }
-.gota-hand { animation: gota-hand 2.4s ease-in-out infinite; transform-origin: 350px 235px; }
-.gota-point { animation: gota-point 1.2s ease-in-out infinite; transform-origin: 350px 235px; }
-.gota-blink { animation: gota-blink 4.2s infinite; transform-box: fill-box; transform-origin: center; }
+.gota-bob { animation: gota-bob 2.8s ease-in-out infinite; }
+.gota-happy { animation: gota-happy 1.8s ease-in-out infinite; }
+.gota-shadow { animation: gota-shadow 2.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.gota-walk { animation: gota-walk 0.44s ease-in-out infinite; }
+.gota-talk { animation: gota-talk 0.5s ease-in-out infinite; }
+.gota-point { animation: gota-point 1.2s ease-in-out infinite; }
+.gota-mouth { animation: gota-mouth 0.42s ease-in-out infinite; mix-blend-mode: screen; }
 .agent-pulse { animation: agent-pulse 1.6s ease-in-out infinite; }
 
 @keyframes tour-pop {
@@ -175,7 +186,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .tour-pop, .sheet-up, .typing-dot,
-  .gota-bob, .gota-shadow, .gota-walk, .gota-hand, .gota-point, .gota-blink, .agent-pulse { animation: none; }
+  .gota-bob, .gota-happy, .gota-shadow, .gota-walk, .gota-talk, .gota-point, .gota-mouth, .agent-pulse { animation: none; }
 }
 
 /* ───── Mapa con el estilo de NavIA (Leaflet) ───── */
@@ -246,6 +257,6 @@ body {
   border-bottom: 0;
   border-top-color: #4f7cf0;
 }
-.navia-bus img { height: 22px; width: 22px; border-radius: 9999px; background: #fff; object-fit: contain; }
+.navia-bus img { height: 22px; width: 22px; border-radius: 9999px; background: #fff; object-fit: cover; }
 .navia-bus.is-stale { background: #94a3b8; box-shadow: 0 4px 10px rgb(11 27 58 / 0.2); }
 .navia-bus.is-stale::after { border-top-color: #94a3b8; }
