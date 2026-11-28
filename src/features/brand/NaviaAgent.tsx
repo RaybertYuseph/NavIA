@@ -42,7 +42,7 @@ export function NaviaAgent({
             : 'gota-bob'
           : '';
   // Coordenadas de la boca en cada encuadre, para el brillo al hablar.
-  const [vw, vh, mx, my, mr] = compact ? [512, 512, 341, 360, 40] : [430, 522, 235, 215, 24];
+  const [vw, vh, mx, my, mr] = compact ? [512, 512, 319, 333, 30] : [430, 522, 235, 215, 24];
 
   return (
     <svg
