@@ -43,7 +43,7 @@ export function TopBar({ name, role, wide, admin = false }: { name: string; role
   return (
     <header className="glass sticky top-0 z-20 border-b border-white/60 pt-[env(safe-area-inset-top)]">
       <div className={`mx-auto flex items-center gap-3 px-4 py-2.5 ${wide ? 'max-w-5xl' : 'max-w-md'}`}>
-        <NaviaLogo size={34} />
+        <NaviaLogo size={40} />
         <span className={`${DEMO ? 'hidden sm:inline' : ''} rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100`}>{role}</span>
         {DEMO && (
           <button

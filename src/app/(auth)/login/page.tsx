@@ -1,5 +1,5 @@
 import { DemoLogin } from '@/features/auth/DemoLogin';
-import { NaviaAgent } from '@/features/brand/NaviaAgent';
+import { NaviaLogo } from '@/features/brand/NaviaAgent';
 import { OtpLogin } from '@/features/auth/OtpLogin';
 import { PasswordLogin } from '@/features/auth/PasswordLogin';
 
@@ -11,9 +11,10 @@ export default function LoginPage() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
       <div className="flex flex-col items-center text-center">
-        <NaviaAgent size={150} animated mood="happy" />
-        <h1 className="brand-text mt-1 text-5xl font-extrabold tracking-tight">NavIA</h1>
-        <p className="mt-1 text-lg font-bold">¡Epa! Soy tu copiloto de ruta</p>
+        <h1 className="gota-bob" style={{ transformOrigin: '50% 100%' }}>
+          <NaviaLogo size={170} />
+        </h1>
+        <p className="mt-3 text-lg font-extrabold">¡Epa! Soy tu copiloto de ruta</p>
         <p className="mt-1 text-sm text-slate-600">Sabe dónde viene tu camioneta sin buscar en el grupo de WhatsApp.</p>
       </div>
       {DEMO && <DemoLogin />}
