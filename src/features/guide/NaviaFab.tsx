@@ -29,7 +29,11 @@ export function NaviaFab({ tip, questions, raised = false, inline = false }: { t
   const end = useRef<HTMLDivElement>(null);
   const lastNavia = [...log].reverse().find((m) => m.from === 'navia');
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [log, typing, speaking]);
+  // Con llaves: en Chrome reciente scrollIntoView devuelve una Promise, y si el efecto la devuelve
+  // React la toma como limpieza y la pantalla se cae («destroy is not a function»).
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [log, typing, speaking]);
   // Un "¿Te ayudo?" breve al abrir la vista, para que se note que NavIA está ahí. Se va al primer
   // toque o scroll: no debe quedar encima de un botón que la persona quiere usar.
   useEffect(() => {

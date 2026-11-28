@@ -8,6 +8,8 @@ begin
 end $$;
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e2', 'otra@navia.test');
+-- Desde 0020 solo un estudiante aprobado marca su parada.
+update profiles set status = 'verified' where id = '00000000-0000-0000-0000-0000000000e2';
 create temp table ctx as
 select t.id as trip,
        (select id from stops where route_id = t.route_id and seq = 3) as s3,

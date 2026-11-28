@@ -20,6 +20,8 @@ export async function GET(request: NextRequest) {
   return NextResponse.redirect(fail);
 }
 
+/** Solo rutas internas: el navegador lee `/\otro.com` como `//otro.com`, así que también se rechaza. */
 function safeNext(next: string | null) {
-  return next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  if (!next || !next.startsWith('/') || /^\/[\\/]/.test(next) || /[\u0000-\u001f\\]/.test(next)) return '/';
+  return next;
 }

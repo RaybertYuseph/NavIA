@@ -25,7 +25,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: ${supabase} ${tiles}`,
   "font-src 'self'",
-  `connect-src 'self' ${supabase} ${supabase.replace(/^https:/, 'wss:')} ${tiles}`,
+  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, 'ws')} ${tiles}`,
   "media-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",
