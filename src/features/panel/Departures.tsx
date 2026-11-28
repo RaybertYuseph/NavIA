@@ -2,7 +2,12 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { caracasTodayAt, formatHour, nextHalfHours } from '@/lib/time';
-import type { RouteInfo, Trip, Vehicle } from '@/features/trips/types';
+import { isLive, liveLabel, type RouteInfo, type Trip, type Vehicle } from '@/features/trips/types';
+
+/** Si la unidad tiene hoy una salida en vivo que ya dejó la parada de salida. */
+function onTheRoad(vehicleId: string, trips: Trip[]) {
+  return trips.some((t) => t.vehicle_id === vehicleId && isLive(t) && liveLabel(t) === 'en camino');
+}
 
 /**
  * Por ruta, quién está en la parada de salida: las unidades disponibles en orden de llegada (la
@@ -13,8 +18,10 @@ export function StartQueue(props: { routes: RouteInfo[]; trips: Trip[]; vehicles
     .filter((r) => !r.coming_soon)
     .map((r) => ({
       route: r,
+      // Una unidad que ya arrancó (pasó la parada de salida) sigue "disponible" en la base, pero ya
+      // no está en la cola: va en ruta y el resumen la cuenta ahí.
       units: props.vehicles
-        .filter((v) => v.available && v.available_route_id === r.id)
+        .filter((v) => v.available && v.available_route_id === r.id && !onTheRoad(v.id, props.trips))
         .sort((a, b) => (a.available_at ?? '').localeCompare(b.available_at ?? '')),
       pending: props.trips.filter((t) => t.route_id === r.id && t.status === 'scheduled' && !t.vehicle_id),
     }))

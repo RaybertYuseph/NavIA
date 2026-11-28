@@ -18,6 +18,7 @@ const DEMO = process.env.NEXT_PUBLIC_DEMO === '1';
 const OUT_OF_RANGE = `Debes estar a menos de ${RANGE_M} m de tu parada para marcarla.`;
 const NO_PERMISSION =
   'Necesito tu ubicación para confirmar que estás en la parada. Actívala en el candado junto a la dirección (Permisos → Ubicación) y prueba otra vez.';
+const PENDING = 'Tu registro está pendiente: podrás marcar tu parada cuando el fiscal de la línea lo apruebe.';
 const NO_FIX = 'No pude obtener tu ubicación. Revisa que el GPS esté encendido y prueba otra vez.';
 
 function locate() {
@@ -37,6 +38,16 @@ function locate() {
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 15_000 },
     );
   });
+}
+
+/** Si la camioneta ya está en la parada `stopId` o la pasó (o terminó la ruta). */
+function reachedStop(trip: Trip | undefined, stopId: string) {
+  if (!trip) return false;
+  if (trip.status === 'finalizada') return true;
+  const stops = sortedStops(trip);
+  const myIdx = stops.findIndex((s) => s.id === stopId);
+  const busIdx = stops.findIndex((s) => s.id === trip.current_stop_id);
+  return busIdx >= 0 && myIdx >= 0 && busIdx >= myIdx;
 }
 
 function howFar(m: number) {
@@ -77,8 +88,11 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
   // Si el conteo de mi parada baja a 0 (p. ej. el fiscal reinició la demo), se confirma con el
   // servidor si la espera sigue; si ya no existe, la tarjeta vuelve a "Estoy aquí".
   const myCount = wait ? (trips.find((t) => t.id === wait.trip_id)?.waiting?.[wait.stop_id] ?? 0) : null;
+  // Si el conteo bajó a 0 porque la camioneta llegó a mi parada, la espera se cerró por recogida:
+  // se deja la tarjeta "¡Llegó tu camioneta!" en vez de volver a "Estoy aquí".
+  const reached = wait ? reachedStop(trips.find((t) => t.id === wait.trip_id), wait.stop_id) : false;
   useEffect(() => {
-    if (!wait || myCount !== 0) return;
+    if (!wait || myCount !== 0 || reached) return;
     let cancelled = false;
     void createClient()
       .from('stop_waits')
@@ -90,7 +104,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     return () => {
       cancelled = true;
     };
-  }, [wait, myCount]);
+  }, [wait, myCount, reached]);
 
   // Una espera de una salida que ya no está en la lista (borrada o de otro día) no se muestra.
   const waitTrip = wait ? trips.find((t) => t.id === wait.trip_id) ?? null : null;
@@ -109,7 +123,10 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     // Base sin la migración 0006 (set_my_wait de dos argumentos): se guarda igual, validado solo aquí.
     if (e?.code === 'PGRST202') ({ error: e } = await supabase.rpc('set_my_wait', args));
     setBusy(false);
-    if (e) return setError(e.hint === 'fuera_de_rango' ? OUT_OF_RANGE : 'No se pudo guardar. Revisa tu conexión y prueba otra vez.');
+    if (e)
+      return setError(
+        e.hint === 'fuera_de_rango' ? OUT_OF_RANGE : e.hint === 'pendiente' ? PENDING : 'No se pudo guardar. Revisa tu conexión y prueba otra vez.',
+      );
     setWait(next);
   }
 
@@ -141,7 +158,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     const mine = stops.find((s) => s.id === wait.stop_id);
     const myIdx = stops.findIndex((s) => s.id === wait.stop_id);
     const busIdx = stops.findIndex((s) => s.id === trip.current_stop_id);
-    const picked = (busIdx >= 0 && busIdx >= myIdx) || trip.status === 'finalizada';
+    const picked = reachedStop(trip, wait.stop_id);
     const others = Math.max(0, (trip.waiting?.[wait.stop_id] ?? 1) - 1);
 
     if (picked) {
