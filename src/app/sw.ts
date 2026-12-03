@@ -78,3 +78,14 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Aviso de «tu parada es la siguiente»: al tocarlo se abre (o enfoca) la app.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => 'focus' in c);
+      return open ? open.focus() : self.clients.openWindow('/');
+    }),
+  );
+});
