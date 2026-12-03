@@ -4,10 +4,11 @@ import { startPolling } from '@/lib/polling';
 
 const POLL_MS = 10_000;
 
-/** Estudiantes en espera por parada de la salida, consultado cada 10 s mientras haya señal y la app esté abierta. */
+/** Estudiantes en espera (y bajadas del regreso) por parada de la salida, consultado cada 10 s mientras haya señal y la app esté abierta. */
 /** onGone: la salida ya no existe (el fiscal reinició la demo). */
 export function useWaiting(tripId: string, initial: Record<string, number>, enabled: boolean, onGone?: () => void) {
   const [waiting, setWaiting] = useState(initial ?? {});
+  const [dropping, setDropping] = useState<Record<string, number>>({});
   const gone = useRef(onGone);
   useEffect(() => {
     gone.current = onGone;
@@ -25,7 +26,11 @@ export function useWaiting(tripId: string, initial: Record<string, number>, enab
           gone.current?.();
           return;
         }
-        if (res.ok && !cancelled) setWaiting((await res.json()).waiting);
+        if (res.ok && !cancelled) {
+          const body = await res.json();
+          setWaiting(body.waiting);
+          setDropping(body.dropping ?? {});
+        }
       } catch {
         // Sin señal: se mantiene el último conteo.
       }
@@ -38,5 +43,5 @@ export function useWaiting(tripId: string, initial: Record<string, number>, enab
     };
   }, [tripId, enabled]);
 
-  return waiting;
+  return { waiting, dropping };
 }
