@@ -1,6 +1,7 @@
 import { nextStop } from '@/features/driver/state';
 import { currentStop, isLive, sortedStops, totalWaiting, type Stop, type Trip, type TripStatus } from '@/features/trips/types';
 import { formatHour, timeAgo } from '@/lib/time';
+import { WAIT_RANGE_LABEL } from '@/lib/waitRange';
 
 /** Respuesta de NavIA: frase corta y cercana con el dato concreto, y si aplica, a qué pestaña ir. */
 export type NaviaAnswer = { text: string; tab?: string; actionLabel?: string };
@@ -50,7 +51,7 @@ export function whenNext(next: Trip | null, now: number): NaviaAnswer {
 }
 
 export const HOW_TO_MARK: NaviaAnswer = {
-  text: 'En Inicio elige tu salida y tu parada, y toca «Estoy aquí» estando a menos de 50 m (lo confirmo con tu GPS). El conductor ve cuántos esperan y yo te aviso cuando la camioneta llegue.',
+  text: `En Inicio elige tu salida y tu parada, y toca «Estoy aquí» estando a menos de ${WAIT_RANGE_LABEL} (lo confirmo con tu GPS). El conductor ve cuántos esperan y yo te aviso cuando la camioneta llegue.`,
   tab: 'inicio',
   actionLabel: 'Marcar mi parada',
 };
