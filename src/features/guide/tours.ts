@@ -1,5 +1,6 @@
 import type { Role } from '@/lib/profile';
 import type { SceneName } from './TourScenes';
+import { WAIT_RANGE_LABEL } from '@/lib/waitRange';
 
 /** Vista de cada rol: la del fiscal también la usa el admin. */
 export type View = 'student' | 'driver' | 'fiscal';
@@ -31,7 +32,7 @@ export const DEFAULT_TAB: Record<View, string> = { student: 'inicio', driver: 'r
 export const TOURS: Record<View, TourStep[]> = {
   student: [
     { tab: 'inicio', target: 'proxima', title: 'Tu próxima salida', body: 'Aquí ves a qué hora sale la próxima camioneta, de qué ruta es y su foto y placa para que la reconozcas al llegar.' },
-    { scene: 'student-mark', title: 'Así marcas tu parada', body: 'Ya en la parada, eliges tu salida y tu parada y tocas «Estoy aquí». Confirmo con tu GPS que estás a menos de 50 m y te sumo al contador que ve el conductor.' },
+    { scene: 'student-mark', title: 'Así marcas tu parada', body: `Ya en la parada, eliges tu salida y tu parada y tocas «Estoy aquí». Confirmo con tu GPS que estás a menos de ${WAIT_RANGE_LABEL} y te sumo al contador que ve el conductor.` },
     { tab: 'inicio', target: 'espera', title: 'Hazlo aquí', body: 'Este es el botón de verdad. Si no estás en una parada, en la demo puedes tocar «Simular que estoy en la parada».' },
     { scene: 'student-approach', title: 'Te aviso cuando viene', body: 'Mientras esperas te digo a cuántas paradas viene. Cuando tu parada es la siguiente te llega un aviso al teléfono, y otro cuando la camioneta llega. Sin mirar el grupo.' },
     { scene: 'student-live', title: 'Todas en el mapa', body: 'En «En vivo» ves cada camioneta que ya arrancó moviéndose por la ruta. Toca una para ver su foto, su placa, por dónde va y cuánto le falta.' },

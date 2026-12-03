@@ -51,6 +51,24 @@ select set_my_wait(trip, s4, s4_lat + 0.0003, s4_lng) from ctx;  -- unos 33 m: d
 select pg_temp.assert((select waiting = jsonb_build_object(s3, 1, s4, 1) from trips, ctx where trips.id = ctx.trip),
   'a menos de 50 m se acepta y los rechazos no cambian el conteo');
 
+-- Desde 0023 el radio es de cada línea (operators.wait_range_m): con 1 km, 111 m se acepta.
+reset role;
+update operators set wait_range_m = 1000
+where id = (select r.operator_id from trips t join routes r on r.id = t.route_id where t.id = (select trip from ctx));
+set role authenticated;
+select set_my_wait(trip, s3, s3_lat + 0.001, s3_lng) from ctx;  -- unos 111 m
+select pg_temp.assert((select waiting = jsonb_build_object(s3, 2) from trips, ctx where trips.id = ctx.trip),
+  'con radio de 1 km se marca a 111 m');
+do $$ begin
+  perform set_my_wait(trip, s3, s3_lat + 0.01, s3_lng) from ctx;  -- unos 1,1 km
+  raise exception 'FALLO: se marcó la parada a más de 1 km';
+exception when invalid_parameter_value then raise notice 'ok: a más de 1 km no se marca con radio de 1 km';
+end $$;
+select set_my_wait(trip, s4, s4_lat, s4_lng) from ctx;  -- vuelve a s4 para lo que sigue
+reset role;
+update operators set wait_range_m = 50;
+set role authenticated;
+
 -- ───── Conductor ─────
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000d1', false);
 do $$ begin

@@ -8,16 +8,15 @@ import { createClient } from '@/lib/supabase/client';
 import { formatHour } from '@/lib/time';
 import { useGuide } from '@/features/guide/GuideProvider';
 import { PracticeCard } from '@/features/guide/PracticeCard';
+import { WAIT_RANGE_LABEL, WAIT_RANGE_M } from '@/lib/waitRange';
 import { pendingStops } from './derive';
 import { isLive, liveLabel, sortedStops, type Trip } from './types';
 
 type MyWait = { trip_id: string; stop_id: string };
 type Point = { lat: number; lng: number };
 
-/** Radio para marcar la parada; set_my_wait lo vuelve a validar en el servidor. */
-const RANGE_M = 50;
 const DEMO = process.env.NEXT_PUBLIC_DEMO === '1';
-const OUT_OF_RANGE = `Debes estar a menos de ${RANGE_M} m de tu parada para marcarla.`;
+const OUT_OF_RANGE = `Debes estar a menos de ${WAIT_RANGE_LABEL} de tu parada para marcarla.`;
 const NO_PERMISSION =
   'Necesito tu ubicación para confirmar que estás en la parada. Actívala en el candado junto a la dirección (Permisos → Ubicación) y prueba otra vez.';
 const PENDING = 'Tu registro está pendiente: podrás marcar tu parada cuando el fiscal de la línea lo apruebe.';
@@ -58,7 +57,7 @@ function howFar(m: number) {
 
 /**
  * "Estoy en la parada": el estudiante marca dónde espera una salida de hoy, solo si su GPS lo
- * ubica a 50 m o menos de la parada. El conteo llega en trips.waiting por Realtime; cuando el
+ * ubica dentro del radio de la parada (50 m; 1 km en la demo). El conteo llega en trips.waiting por Realtime; cuando el
  * bus pasa por esa parada la espera se da por recogida. En la demo se puede simular la ubicación.
  */
 export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferredTripId: string | null }) {
@@ -127,12 +126,12 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     setBusy(false);
     if (e)
       return setError(
-        e.hint === 'fuera_de_rango' ? OUT_OF_RANGE : e.hint === 'pendiente' ? PENDING : 'No se pudo guardar. Revisa tu conexión y prueba otra vez.',
+        e.hint === 'fuera_de_rango' ? `${e.message}.` : e.hint === 'pendiente' ? PENDING : 'No se pudo guardar. Revisa tu conexión y prueba otra vez.',
       );
     setWait(next);
   }
 
-  /** Marca la parada si el GPS confirma que el estudiante está a 50 m o menos. */
+  /** Marca la parada si el GPS confirma que el estudiante está dentro del radio. */
   async function markHere(stop: Point & { id: string }) {
     if (!trip) return;
     const mine = ++search.current;
@@ -148,7 +147,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     }
     if (mine !== search.current) return;
     const d = distanceM(at, stop);
-    if (d > RANGE_M) {
+    if (d > WAIT_RANGE_M) {
       setBusy(false);
       return setError(`${OUT_OF_RANGE} Ahora estás a unos ${howFar(d)}.`);
     }
@@ -305,7 +304,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
             Simular que estoy en la parada (demo)
           </button>
         )}
-        <p className="text-xs text-slate-500">Uso tu ubicación solo para confirmar que estás a menos de {RANGE_M} m de la parada.</p>
+        <p className="text-xs text-slate-500">Uso tu ubicación solo para confirmar que estás a menos de {WAIT_RANGE_LABEL} de la parada.</p>
       </form>
     </Card>
   );

@@ -4,6 +4,7 @@ import { Icon } from '@/components/icons';
 import { NaviaAgent } from '@/features/brand/NaviaAgent';
 import { saveTour } from './demoProgress';
 import { useTypewriter } from './useTypewriter';
+import { WAIT_RANGE_LABEL } from '@/lib/waitRange';
 
 /**
  * Práctica guiada de la demo: NavIA dice qué tocar y la historia avanza solo cuando el visitante
@@ -21,7 +22,7 @@ type Step = {
 const STUDENT: Step[] = [
   { say: 'Vamos a practicar con datos de ejemplo. Estás en la parada Guarenas (Villa) y vas a la USM. Toca la próxima salida.' },
   { say: 'Esa es tu camioneta: placa AB123CD, sale de Nueva Casarapa a las 7:00. Ahora dime en qué parada estás.' },
-  { say: 'Toca «Estoy aquí». En la vida real confirmo con tu GPS que estás a menos de 50 m de la parada.' },
+  { say: `Toca «Estoy aquí». En la vida real confirmo con tu GPS que estás a menos de ${WAIT_RANGE_LABEL} de la parada.` },
   { say: 'Confirmo tu ubicación…', auto: 1500 },
   { say: '¡Listo! El conductor ya ve que 3 personas esperan en Villa, contándote. Tú tranquilo: yo te aviso.', auto: 3200 },
   { say: 'La camioneta salió de Nueva Casarapa. ¡Tu parada es la siguiente! Te mando el aviso al teléfono.', auto: 3200 },
