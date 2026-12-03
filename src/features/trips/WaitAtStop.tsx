@@ -10,6 +10,7 @@ import { useGuide } from '@/features/guide/GuideProvider';
 import { PracticeCard } from '@/features/guide/PracticeCard';
 import { CHECK_GPS, WAIT_RANGE_LABEL, WAIT_RANGE_M } from '@/lib/waitRange';
 import { boardingStops } from './derive';
+import { askNotifyPermission, useStopAlert } from './stopAlert';
 import { isLive, liveLabel, sortedStops, type Trip } from './types';
 
 /** dropoff_stop_id: en el regreso, la parada donde se baja (0024). */
@@ -68,6 +69,8 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
   const [tripId, setTripId] = useState<string | null>(null);
   const [stopId, setStopId] = useState<string>('');
   const [dropId, setDropId] = useState<string>('');
+  /** Salida a la que el estudiante confirmó que se subió («¿Te subiste?» → Sí). */
+  const [boarded, setBoarded] = useState<string | null>(null);
   const [busy, setBusy] = useState<false | 'gps' | 'save'>(false);
   const [error, setError] = useState<string | null>(null);
   /** Cada búsqueda de GPS tiene un número; si llega una más nueva (o "Simular"), la vieja se ignora. */
@@ -76,14 +79,13 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
   useEffect(() => {
     const ids = trips.map((t) => t.id);
     if (ids.length === 0) return;
-    void createClient()
-      .from('stop_waits')
-      .select('trip_id, stop_id')
-      .in('trip_id', ids)
-      .is('picked_at', null)
-      .limit(1)
-      .maybeSingle()
-      .then(({ data }: { data: MyWait | null }) => data && setWait(data));
+    const supabase = createClient();
+    const load = (cols: string) =>
+      supabase.from('stop_waits').select(cols).in('trip_id', ids).is('picked_at', null).limit(1).maybeSingle();
+    // dropoff_stop_id llega con la 0024; sin ella se pide lo de siempre.
+    void load('trip_id, stop_id, dropoff_stop_id')
+      .then((r: { data: unknown; error: unknown }) => (r.error ? load('trip_id, stop_id') : r))
+      .then(({ data }: { data: unknown }) => data && setWait(data as MyWait));
     // Solo al abrir: después la espera cambia por lo que toca el propio estudiante.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -108,6 +110,34 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
       cancelled = true;
     };
   }, [wait, myCount, reached]);
+
+  // Avisos: la camioneta va a la parada anterior a la mía, llegó a la mía, o (regreso) la
+  // siguiente es donde me bajo. Se calculan antes de cualquier return (son hooks).
+  const wt = wait ? trips.find((t) => t.id === wait.trip_id) : undefined;
+  const wStops = wt ? sortedStops(wt) : [];
+  const busAt = wStops.findIndex((s) => s.id === wt?.current_stop_id);
+  const myAt = wStops.findIndex((s) => s.id === wait?.stop_id);
+  const dropAt = wStops.findIndex((s) => s.id === wait?.dropoff_stop_id);
+  const rolling = !!wt && isLive(wt);
+  const clean = (n: string | undefined) => (n ?? '').replace(/\s*·\s*salida$/i, '');
+  useStopAlert(
+    wait ? `cerca:${wait.trip_id}:${wait.stop_id}` : null,
+    rolling && busAt >= 0 && myAt - busAt === 1,
+    '🚌 ¡Tu camioneta viene a tu parada!',
+    `Es la siguiente parada: ${clean(wStops[myAt]?.name)}. Prepárate.`,
+  );
+  useStopAlert(
+    wait ? `llego:${wait.trip_id}:${wait.stop_id}` : null,
+    !!wt && reached && myAt > 0,
+    `🚌 Llegó tu camioneta a ${clean(wStops[myAt]?.name)}`,
+    '¡Sube! Buen viaje.',
+  );
+  useStopAlert(
+    wait?.dropoff_stop_id ? `bajada:${wait.trip_id}:${wait.dropoff_stop_id}` : null,
+    rolling && busAt >= 0 && dropAt - busAt === 1,
+    '⬇ Tu parada de bajada es la siguiente',
+    `Prepárate para bajarte en ${clean(wStops[dropAt]?.name)}.`,
+  );
 
   // Una espera de una salida que ya no está en la lista (borrada o de otro día) no se muestra.
   const waitTrip = wait ? trips.find((t) => t.id === wait.trip_id) ?? null : null;
@@ -143,6 +173,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
   /** Marca la parada si el GPS confirma que el estudiante está dentro del radio. */
   async function markHere(stop: Point & { id: string }) {
     if (!trip) return;
+    askNotifyPermission();
     // Evento: sin GPS, se marca la parada elegida (ver CHECK_GPS).
     if (!CHECK_GPS) {
       search.current++;
@@ -177,22 +208,67 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     const others = Math.max(0, (trip.waiting?.[wait.stop_id] ?? 1) - 1);
 
     if (picked) {
+      const reset = () => {
+        setWait(null);
+        setTripId(null);
+        setStopId('');
+        setDropId('');
+        setError(null);
+        setBoarded(null);
+      };
+      const last = stops.length - 1;
+      const arrived = trip.status === 'finalizada' || busIdx >= last;
+      // Si la salida ya terminó y no respondió, no se queda pegada: se cierra con «Listo».
+      if (boarded !== trip.id && arrived)
+        return (
+          <Card>
+            <p className="text-lg font-bold">🏁 Esta salida ya llegó a {clean(stops[last]?.name)}</p>
+            <p className="text-sm text-slate-600">Si te subiste, ¡buen día! Si no, marca tu parada en la próxima.</p>
+            <button type="button" onClick={reset} className="btn-primary mt-3 w-full">
+              Listo
+            </button>
+          </Card>
+        );
+      // Al llegar la camioneta se pregunta si se subió; «No» vuelve a marcar parada.
+      if (boarded !== trip.id)
+        return (
+          <Card>
+            <p className="text-lg font-bold">🚌 ¡Llegó tu camioneta a {clean(mine?.name)}!</p>
+            <p className="mt-1 text-base font-semibold text-slate-700">¿Te subiste?</p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setBoarded(trip.id)} className="btn-primary">
+                Sí, me subí
+              </button>
+              <button type="button" onClick={reset} className="btn-ghost">
+                No la tomé
+              </button>
+            </div>
+          </Card>
+        );
       return (
         <Card>
-          <p className="text-lg font-bold">🚌 ¡Llegó tu camioneta a {mine?.name}!</p>
-          <p className="text-sm text-slate-600">¡Buen viaje, pana!</p>
-          <button
-            type="button"
-            onClick={() => {
-              setWait(null);
-              setTripId(null);
-              setStopId('');
-              setDropId('');
-              setError(null);
-            }}
-            className="btn-ghost mt-3 w-full"
-          >
-            Marcar otra parada
+          <p className="text-sm text-slate-500">Vas a bordo</p>
+          <p className="text-xl font-extrabold">{trip.routes?.name}</p>
+          {arrived ? (
+            <p className="mt-2 text-sm font-semibold text-emerald-700">✓ Llegaste a {clean(stops[last]?.name)}. ¡Buen día, pana!</p>
+          ) : dropAt > 0 ? (
+            <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
+              ⬇ Te bajas en {clean(wStops[dropAt]?.name)}
+              {busAt >= dropAt
+                ? ' · ¡llegaste!'
+                : busAt >= 0 && dropAt - busAt === 1
+                  ? ' · ¡es la siguiente! Prepárate.'
+                  : busAt >= 0
+                    ? ` · faltan ${dropAt - busAt} paradas`
+                    : ''}
+            </p>
+          ) : (
+            <p className="mt-2 text-sm font-medium text-slate-700">
+              Próxima parada: {clean(stops[Math.min(busIdx + 1, last)]?.name)} · {last - busIdx === 1 ? 'es la última' : `faltan ${last - busIdx} para ${clean(stops[last]?.name)}`}
+            </p>
+          )}
+          <button type="button" onClick={reset} className="btn-ghost mt-3 w-full">
+            {arrived ? 'Listo' : 'Marcar otra parada'}
           </button>
         </Card>
       );
