@@ -20,7 +20,7 @@ type Msg = { from: 'navia' | 'me'; text: string; tab?: string; actionLabel?: str
  * grandes en toda la pantalla y una gota flotante los taparía).
  */
 export function NaviaFab({ tip, questions, raised = false, inline = false }: { tip: string; questions: NaviaQuestion[]; raised?: boolean; inline?: boolean }) {
-  const { setTab, startTour, touring } = useGuide();
+  const { setTab, startTour, touring, startPractice } = useGuide();
   const [open, setOpen] = useState(false);
   const [log, setLog] = useState<Msg[]>([]);
   const [typing, setTyping] = useState(false);
@@ -174,6 +174,18 @@ export function NaviaFab({ tip, questions, raised = false, inline = false }: { t
               >
                 <Icon name="sparkle" className="h-4 w-4" /> Ver el recorrido otra vez
               </button>
+              {startPractice && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    startPractice();
+                  }}
+                  className="mt-3 ml-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600"
+                >
+                  <Icon name="flag" className="h-4 w-4" /> Practicar paso a paso
+                </button>
+              )}
             </footer>
           </section>
         </div>

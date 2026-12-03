@@ -17,7 +17,7 @@ const DEMO = process.env.NEXT_PUBLIC_DEMO === '1';
  * botón visible "Inicio demo" para volver a elegir rol sin abrir el menú.
  */
 export function TopBar({ name, role, wide, admin = false }: { name: string; role: string; wide: boolean; admin?: boolean }) {
-  const { startTour, openSurvey, openVideo } = useGuide();
+  const { startTour, openSurvey, openVideo, startPractice } = useGuide();
   const { leaving, leave } = useLeave(DEMO ? 'local' : 'global');
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -84,6 +84,19 @@ export function TopBar({ name, role, wide, admin = false }: { name: string; role
               >
                 <Icon name="sparkle" className="h-5 w-5 text-brand-500" /> Ver el recorrido de NavIA
               </button>
+              {startPractice && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setOpen(false);
+                    startPractice();
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm hover:bg-slate-50"
+                >
+                  <Icon name="flag" className="h-5 w-5 text-brand-500" /> Practicar paso a paso
+                </button>
+              )}
               {openVideo && (
                 <button
                   type="button"
