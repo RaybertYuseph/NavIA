@@ -10,7 +10,7 @@ import { SURVEYS, visibleQuestions } from './surveys';
  * con un botón para retomar cada uno donde quedó. Desaparece cuando las dos cosas están completas.
  */
 export function DemoProgress() {
-  const { view, startTour, openSurvey } = useGuide();
+  const { view, startTour, openSurvey, startPractice } = useGuide();
   const [state, setState] = useState<{ audience: Audience; tour: TourProgress | null; survey: SurveyProgress | null } | null>(null);
 
   useEffect(() => {
@@ -35,11 +35,12 @@ export function DemoProgress() {
     <section className="card mb-4 rounded-3xl p-3.5" aria-label="Tu avance en la demo">
       <p className="text-xs font-bold tracking-wide text-brand-600 uppercase">Tu avance en la demo</p>
       <Row
-        label="Recorrido"
+        // Estudiante y conductor aprenden con la práctica guiada; el fiscal, con el recorrido.
+        label={startPractice ? 'Práctica' : 'Recorrido'}
         pct={pct}
-        detail={pct === 100 ? 'Completo' : `${pct} %`}
+        detail={pct === 100 ? (startPractice ? 'Completa' : 'Completo') : `${pct} %`}
         action={pct === 100 ? null : tour ? 'Continuar' : 'Empezar'}
-        onAction={() => startTour(false, tour && !tour.done ? tour.at : 0)}
+        onAction={startPractice ?? (() => startTour(false, tour && !tour.done ? tour.at : 0))}
       />
       <Row
         label="Encuesta"

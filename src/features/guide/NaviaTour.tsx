@@ -30,7 +30,8 @@ function readSeen(userId: string) {
   }
 }
 
-function markSeen(userId: string) {
+/** El recorrido ya no se ofrece solo en esta cuenta (en la demo, en esta pestaña). */
+export function markSeen(userId: string) {
   try {
     seenStore().setItem(seenKey(userId), '1');
   } catch {
@@ -234,16 +235,17 @@ export function NaviaTour(props: {
   if (phase === 'ask') return (
       <AskCard
         firstName={firstName}
-        onYes={() => (DEMO ? setPhase('prep') : begin(0))}
-        onNo={finish}
-        onPractice={
-          onPractice &&
-          (() => {
-            markSeen(userId);
-            close();
-            onPractice();
-          })
+        // En la demo, estudiante y conductor aprenden practicando; el recorrido para mirar queda en el menú.
+        onYes={
+          onPractice
+            ? () => {
+                markSeen(userId);
+                close();
+                onPractice();
+              }
+            : () => (DEMO ? setPhase('prep') : begin(0))
         }
+        onNo={finish}
       />
     );
   if (phase === 'prep') return <PrepCard />;
@@ -338,7 +340,7 @@ function PrepCard() {
   );
 }
 
-function AskCard({ firstName, onYes, onNo, onPractice }: { firstName: string; onYes: () => void; onNo: () => void; onPractice?: () => void }) {
+function AskCard({ firstName, onYes, onNo }: { firstName: string; onYes: () => void; onNo: () => void }) {
   const question = `¡Epa${firstName ? `, ${firstName}` : ''}! Soy NavIA, tu copiloto de ruta. ¿Primera vez que me usas?`;
   const { shown, done, skip } = useTypewriter(question);
   return (
@@ -353,11 +355,6 @@ function AskCard({ firstName, onYes, onNo, onPractice }: { firstName: string; on
           <button type="button" autoFocus onClick={onYes} className="btn-primary">
             ¡Sí, enséñame!
           </button>
-          {onPractice && (
-            <button type="button" onClick={onPractice} className="btn-ghost ring-2 ring-brand-300">
-              Practicar paso a paso (1 min)
-            </button>
-          )}
           <button type="button" onClick={onNo} className="btn-ghost">
             No, ya me la sé
           </button>

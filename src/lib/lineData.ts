@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RouteInfo, Vehicle } from '@/features/trips/types';
+import { lineScope } from './lineScope';
 
 const VEHICLE_COLS = 'id, plate, capacity, photo_url, available';
 const ROUTE_COLS = 'id, name, direction, stops(id, seq, name, lat, lng)';
@@ -13,8 +14,10 @@ const ROUTE_COLS = 'id, name, direction, stops(id, seq, name, lat, lng)';
  * las activas; el fiscal pide también las desincorporadas para poder reincorporarlas.
  */
 export async function fetchVehicles(supabase: SupabaseClient, opts: { retired?: boolean } = {}) {
+  const scope = await lineScope(supabase);
   const q = (cols: string) => {
-    const query = supabase.from('vehicles').select(cols).order('plate');
+    let query = supabase.from('vehicles').select(cols).order('plate');
+    if (scope) query = query.in('operator_id', scope.operators);
     return opts.retired ? query : query.eq('active', true);
   };
   for (const cols of [
@@ -30,7 +33,11 @@ export async function fetchVehicles(supabase: SupabaseClient, opts: { retired?: 
 
 /** Rutas activas con sus paradas, su corredor y si están por abrir. */
 export async function fetchRoutes(supabase: SupabaseClient) {
-  const q = (cols: string) => supabase.from('routes').select(cols).eq('active', true).order('name');
+  const scope = await lineScope(supabase);
+  const q = (cols: string) => {
+    const query = supabase.from('routes').select(cols).eq('active', true).order('name');
+    return scope ? query.in('operator_id', scope.operators) : query;
+  };
   const full = await q(`${ROUTE_COLS}, corridor, coming_soon`);
   const rows = ((full.error ? (await q(ROUTE_COLS)).data : full.data) ?? []) as unknown as Partial<RouteInfo>[];
   return rows.map((r) => ({ corridor: null, coming_soon: false, ...r }) as RouteInfo);

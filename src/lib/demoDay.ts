@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { lineScope } from '@/lib/lineScope';
 import { caracasDayRange } from '@/lib/time';
 
 const DEMO = process.env.NEXT_PUBLIC_DEMO === '1';
@@ -18,11 +19,11 @@ export async function ensureDemoDay() {
   if (readyDay === from) return;
   try {
     await withDemoFiscal(async (supabase) => {
-      const { count, error: countError } = await supabase
-      .from('trips')
-      .select('id', { count: 'exact', head: true })
-      .gte('scheduled_at', from)
-      .lt('scheduled_at', to);
+      // Solo la línea de la demo pública: la línea privada del presentador no cuenta.
+      const scope = await lineScope(supabase);
+      let today = supabase.from('trips').select('id', { count: 'exact', head: true }).gte('scheduled_at', from).lt('scheduled_at', to);
+      if (scope) today = today.in('route_id', scope.routes);
+      const { count, error: countError } = await today;
       if (countError) throw countError;
       if (!count) {
         const { error: resetError } = await supabase.rpc('reset_demo_today');

@@ -2,15 +2,18 @@ import { AppShell } from '@/components/AppShell';
 import { fetchTodayTrips } from '@/features/trips/query';
 import { StudentHome } from '@/features/trips/StudentHome';
 import { ensureDemoDay } from '@/lib/demoDay';
+import { lineScope } from '@/lib/lineScope';
 import { requireRole } from '@/lib/profile';
 
 export default async function StudentPage() {
   // La preparación del día de demo corre a la par de la sesión: no depende de ella.
   const [{ supabase, profile }] = await Promise.all([requireRole(['student']), ensureDemoDay()]);
+  const scope = await lineScope(supabase);
+  const soonQuery = supabase.from('routes').select('name').eq('active', true).eq('coming_soon', true).order('name');
   const [trips, soon] = await Promise.all([
     fetchTodayTrips(supabase),
     // Sin la migración 0007 la columna no existe y la lista queda vacía.
-    supabase.from('routes').select('name').eq('active', true).eq('coming_soon', true).order('name'),
+    scope ? soonQuery.in('operator_id', scope.operators) : soonQuery,
   ]);
 
   return (
