@@ -56,6 +56,12 @@ export function DriverConsole(props: { trips: Trip[]; vehicles: Vehicle[]; route
   const { trips } = props;
   const open = trips.filter((t) => t.status !== 'finalizada' && t.status !== 'cancelada');
   const [tripId, setTripId] = useState(open[0]?.id ?? trips[0]?.id);
+  // Al activarse de nuevo tras terminar, la salida nueva pasa al frente (no se queda en la terminada).
+  const firstOpen = open[0]?.id;
+  useEffect(() => {
+    if (firstOpen) setTripId((id) => (open.some((t) => t.id === id) ? id : firstOpen));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstOpen]);
   // Una salida nueva (recién asignada al activarse) pasa al frente.
   const trip = trips.find((t) => t.id === tripId) ?? open[0] ?? trips[0];
 
@@ -72,6 +78,17 @@ export function DriverConsole(props: { trips: Trip[]; vehicles: Vehicle[]; route
     return (
       <div className="flex flex-col gap-4">
         <DriverNotices />
+        {atStop}
+      </div>
+    );
+  // Todas las salidas de hoy terminaron: se vuelve a elegir ruta y salir (la terminada queda como nota).
+  if (open.length === 0)
+    return (
+      <div className="flex flex-col gap-4">
+        <DriverNotices />
+        <p className="rounded-2xl bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-800 ring-1 ring-emerald-100">
+          ✓ Terminaste {trips.length === 1 ? 'tu salida' : `tus ${trips.length} salidas`} de hoy. Para salir otra vez, elige la ruta y actívate.
+        </p>
         {atStop}
       </div>
     );
@@ -289,7 +306,13 @@ function TripControls({ trip, next, onGo }: { trip: Trip; next: Trip | null; onG
                 Ir a mi próxima salida: {formatHour(next.scheduled_at)}
               </button>
             ) : (
-              <p className="text-sm text-slate-600">No te quedan más salidas hoy.</p>
+              <>
+                <p className="text-sm text-slate-600">No tienes otra salida asignada.</p>
+                {/* Vuelve a "Estoy disponible" para elegir la ruta y salir de nuevo (p. ej. el regreso). */}
+                <button type="button" onClick={() => router.refresh()} className="btn-primary mt-1 w-full">
+                  Iniciar otra salida
+                </button>
+              </>
             )}
           </div>
         )}

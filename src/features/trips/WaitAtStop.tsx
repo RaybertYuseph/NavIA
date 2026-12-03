@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { formatHour } from '@/lib/time';
 import { useGuide } from '@/features/guide/GuideProvider';
 import { PracticeCard } from '@/features/guide/PracticeCard';
-import { WAIT_RANGE_LABEL, WAIT_RANGE_M } from '@/lib/waitRange';
+import { CHECK_GPS, WAIT_RANGE_LABEL, WAIT_RANGE_M } from '@/lib/waitRange';
 import { boardingStops } from './derive';
 import { isLive, liveLabel, sortedStops, type Trip } from './types';
 
@@ -143,6 +143,11 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
   /** Marca la parada si el GPS confirma que el estudiante está dentro del radio. */
   async function markHere(stop: Point & { id: string }) {
     if (!trip) return;
+    // Evento: sin GPS, se marca la parada elegida (ver CHECK_GPS).
+    if (!CHECK_GPS) {
+      search.current++;
+      return save({ trip_id: trip.id, stop_id: stop.id, dropoff_stop_id: back ? dropId || null : null }, stop);
+    }
     const mine = ++search.current;
     setBusy('gps');
     setError(null);
@@ -335,7 +340,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
             {error}
           </p>
         )}
-        {DEMO && (
+        {DEMO && CHECK_GPS && (
           <button
             type="button"
             disabled={busy === 'save' || !chosen || (back && !dropStop)}
@@ -349,7 +354,11 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
             Simular que estoy en la parada (demo)
           </button>
         )}
-        <p className="text-xs text-slate-500">Uso tu ubicación solo para confirmar que estás a menos de {WAIT_RANGE_LABEL} de la parada.</p>
+        <p className="text-xs text-slate-500">
+          {CHECK_GPS
+            ? `Uso tu ubicación solo para confirmar que estás a menos de ${WAIT_RANGE_LABEL} de la parada.`
+            : 'En la demo puedes marcar cualquier parada sin estar ahí.'}
+        </p>
       </form>
     </Card>
   );
