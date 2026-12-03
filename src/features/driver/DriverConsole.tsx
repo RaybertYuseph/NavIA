@@ -16,6 +16,7 @@ import { AvailableAtStop } from './AvailableAtStop';
 import type { TripEventType } from '@/lib/offline/types';
 import { formatHour } from '@/lib/time';
 import { STATUS_LABEL, STATUS_STYLE, isLive, sortedStops, type RouteInfo, type Trip, type Vehicle } from '@/features/trips/types';
+import { PracticeCard } from '@/features/guide/PracticeCard';
 import { applyEvent, driverPhase, nextStop, primaryAction, type DriverState } from './state';
 import { useGps, type GpsState } from './useGps';
 import { useWaiting } from './useWaiting';
@@ -61,7 +62,12 @@ export function DriverConsole(props: { trips: Trip[]; vehicles: Vehicle[]; route
   useEffect(() => startAutoSync(), []);
 
   // Sin salida abierta: se activa disponible en la parada de salida y la BD le asigna una.
-  const atStop = open.length === 0 && <AvailableAtStop vehicles={props.vehicles} routes={props.routes} myVehicleId={props.myVehicleId} />;
+  const atStop = open.length === 0 && (
+    <>
+      <PracticeCard text="¿Primera vez? Practica una salida completa conmigo, de la parada de salida al cobro." />
+      <AvailableAtStop vehicles={props.vehicles} routes={props.routes} myVehicleId={props.myVehicleId} />
+    </>
+  );
   if (!trip)
     return (
       <div className="flex flex-col gap-4">

@@ -6,6 +6,7 @@ import { SelectField } from '@/components/SelectField';
 import { distanceM } from '@/lib/geo';
 import { createClient } from '@/lib/supabase/client';
 import { formatHour } from '@/lib/time';
+import { PracticeCard } from '@/features/guide/PracticeCard';
 import { pendingStops } from './derive';
 import { isLive, liveLabel, sortedStops, type Trip } from './types';
 
@@ -321,6 +322,11 @@ function NoOpenTrips() {
         Podrás marcar tu parada apenas un conductor confirme su unidad o arranque la camioneta.
       </p>
       {DEMO && (
+        <div className="mt-3">
+          <PracticeCard text="¿Primera vez? Te guío para marcar tu parada y ver llegar la camioneta." />
+        </div>
+      )}
+      {DEMO && (
         <button
           type="button"
           disabled={busy}
@@ -331,9 +337,9 @@ function NoOpenTrips() {
             setMessage(created === null ? 'No se pudo simular. Prueba otra vez.' : null);
             router.refresh();
           }}
-          className="btn-primary mt-3 w-full disabled:opacity-60"
+          className="btn-ghost mt-3 w-full disabled:opacity-60"
         >
-          {busy ? 'Simulando…' : 'Simular salidas (demo)'}
+          {busy ? 'Simulando…' : 'Ver salidas simuladas en vivo (demo)'}
         </button>
       )}
       {message && <p className="mt-2 text-sm text-red-700">{message}</p>}

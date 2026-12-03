@@ -99,8 +99,10 @@ export function NaviaTour(props: {
   onSurvey: () => void;
   /** La encuesta está abierta: el tour automático espera a que se cierre. */
   hold: boolean;
+  /** En la demo: la práctica guiada, como tercera opción de la bienvenida. */
+  onPractice?: () => void;
 }) {
-  const { view, userId, firstName, manual, onTab, onTouring, onClose, onSurvey, hold } = props;
+  const { view, userId, firstName, manual, onTab, onTouring, onClose, onSurvey, hold, onPractice } = props;
   // Solo los pasos cuyo elemento está en pantalla (o aparece al abrir su pestaña): sin salida a su
   // cargo el conductor no tiene botón de acción ni paradas que mostrar.
   const [steps, setSteps] = useState(() => TOURS[view]);
@@ -229,7 +231,21 @@ export function NaviaTour(props: {
   }, [phase, finish, close]);
 
   if (phase === null) return null;
-  if (phase === 'ask') return <AskCard firstName={firstName} onYes={() => (DEMO ? setPhase('prep') : begin(0))} onNo={finish} />;
+  if (phase === 'ask') return (
+      <AskCard
+        firstName={firstName}
+        onYes={() => (DEMO ? setPhase('prep') : begin(0))}
+        onNo={finish}
+        onPractice={
+          onPractice &&
+          (() => {
+            markSeen(userId);
+            close();
+            onPractice();
+          })
+        }
+      />
+    );
   if (phase === 'prep') return <PrepCard />;
   if (phase === 'survey') {
     const audience = readAudience();
@@ -322,7 +338,7 @@ function PrepCard() {
   );
 }
 
-function AskCard({ firstName, onYes, onNo }: { firstName: string; onYes: () => void; onNo: () => void }) {
+function AskCard({ firstName, onYes, onNo, onPractice }: { firstName: string; onYes: () => void; onNo: () => void; onPractice?: () => void }) {
   const question = `¡Epa${firstName ? `, ${firstName}` : ''}! Soy NavIA, tu copiloto de ruta. ¿Primera vez que me usas?`;
   const { shown, done, skip } = useTypewriter(question);
   return (
@@ -337,6 +353,11 @@ function AskCard({ firstName, onYes, onNo }: { firstName: string; onYes: () => v
           <button type="button" autoFocus onClick={onYes} className="btn-primary">
             ¡Sí, enséñame!
           </button>
+          {onPractice && (
+            <button type="button" onClick={onPractice} className="btn-ghost ring-2 ring-brand-300">
+              Practicar paso a paso (1 min)
+            </button>
+          )}
           <button type="button" onClick={onNo} className="btn-ghost">
             No, ya me la sé
           </button>

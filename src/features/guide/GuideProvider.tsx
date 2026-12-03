@@ -6,6 +6,8 @@ import { DEMO, DemoTicker } from './demoSim';
 import { DemoSurvey } from './DemoSurvey';
 import { IntroVideo, introSeen } from './IntroVideo';
 import { NaviaTour } from './NaviaTour';
+import { Practice } from './Practice';
+import { trackDemo } from './demoTrack';
 import { DEFAULT_TAB, type View } from './tours';
 
 type Guide = {
@@ -21,6 +23,8 @@ type Guide = {
   openSurvey: () => void;
   /** En el enlace de estudiantes, el video en que NavIA se presenta (null si no hay video para esta vista). */
   openVideo: (() => void) | null;
+  /** En la demo, la práctica guiada (el visitante toca y avanza, sin escribir en la base); null si no aplica. */
+  startPractice: (() => void) | null;
 };
 
 const GuideContext = createContext<Guide | null>(null);
@@ -39,6 +43,12 @@ export function GuideProvider({ view, userId, firstName, children }: { view: Vie
   const [survey, setSurvey] = useState(false);
   const [video, setVideo] = useState(false);
   const [hasVideo, setHasVideo] = useState(false);
+  const [practice, setPractice] = useState(false);
+  const canPractice = DEMO && view !== 'fiscal';
+  const startPractice = useCallback(() => {
+    setTour(null);
+    setPractice(true);
+  }, []);
   const openSurvey = useCallback(() => setSurvey(true), []);
   const openVideo = useCallback(() => setVideo(true), []);
   // Quien entró con «Continuar encuesta» la ve de inmediato, sin el tour encima. Si no, en el enlace
@@ -59,7 +69,7 @@ export function GuideProvider({ view, userId, firstName, children }: { view: Vie
   const closeVideo = useCallback(() => setVideo(false), []);
 
   return (
-    <GuideContext.Provider value={{ view, firstName, tab, setTab, startTour, touring, openSurvey, openVideo: hasVideo ? openVideo : null }}>
+    <GuideContext.Provider value={{ view, firstName, tab, setTab, startTour, touring, openSurvey, openVideo: hasVideo ? openVideo : null, startPractice: canPractice ? startPractice : null }}>
       {children}
       {DEMO && <DemoTicker />}
       <NaviaTour
@@ -72,8 +82,23 @@ export function GuideProvider({ view, userId, firstName, children }: { view: Vie
         onTouring={setTouring}
         onClose={() => setTour(null)}
         onSurvey={openSurvey}
-        hold={survey || video}
+        onPractice={canPractice ? startPractice : undefined}
+        hold={survey || video || practice}
       />
+      {practice && view !== 'fiscal' && (
+        <Practice
+          view={view}
+          onClose={() => setPractice(false)}
+          onDone={() => {
+            setPractice(false);
+            // Terminar la práctica cuenta como terminar el recorrido y, en un enlace de demo, lleva a la encuesta.
+            if (readAudience()) {
+              trackDemo('tour');
+              setSurvey(true);
+            }
+          }}
+        />
+      )}
       {survey && <SurveyModal view={view} onClose={() => setSurvey(false)} />}
       {video && (
         <IntroVideo
