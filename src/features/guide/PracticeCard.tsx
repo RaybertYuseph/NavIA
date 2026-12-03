@@ -4,8 +4,8 @@ import { useGuide } from './GuideProvider';
 
 /** En la demo: invita a la práctica guiada. Fuera de la demo (o en la vista del fiscal) no aparece. */
 export function PracticeCard({ text }: { text: string }) {
-  const { startPractice } = useGuide();
-  if (!startPractice) return null;
+  const { startPractice, practiced } = useGuide();
+  if (!startPractice || practiced) return null;
   return (
     <div className="card flex items-center gap-3 rounded-3xl p-3.5 ring-2 ring-brand-200">
       <NaviaAgent size={52} animated compact className="shrink-0" />

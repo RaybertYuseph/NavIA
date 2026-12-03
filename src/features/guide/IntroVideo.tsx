@@ -25,9 +25,9 @@ function markIntroSeen() {
 
 /**
  * Video de bienvenida del enlace de estudiantes: NavIA se presenta antes del tour. Sin autoplay
- * (se reproduce con el botón, con sonido); «Saltar» lo cierra y al terminar ofrece el recorrido.
+ * (se reproduce con el botón, con sonido). En la entrada, al saltarlo o al terminar sigue la práctica guiada.
  */
-export function IntroVideo({ onClose, onTour }: { onClose: () => void; onTour: () => void }) {
+export function IntroVideo({ onClose, onTour, cta = 'Comenzar el recorrido' }: { onClose: () => void; onTour: () => void; cta?: string }) {
   const [ended, setEnded] = useState(false);
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export function IntroVideo({ onClose, onTour }: { onClose: () => void; onTour: (
         />
         {ended ? (
           <button type="button" autoFocus onClick={onTour} className="btn-primary tour-pop mt-3 w-full">
-            Comenzar el recorrido
+            {cta}
           </button>
         ) : (
           <p className="mt-2 text-center text-xs text-slate-500">Toca ▶ para verlo con sonido. Después te enseño la app paso a paso.</p>

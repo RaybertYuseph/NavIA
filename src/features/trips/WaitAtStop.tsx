@@ -6,6 +6,7 @@ import { SelectField } from '@/components/SelectField';
 import { distanceM } from '@/lib/geo';
 import { createClient } from '@/lib/supabase/client';
 import { formatHour } from '@/lib/time';
+import { useGuide } from '@/features/guide/GuideProvider';
 import { PracticeCard } from '@/features/guide/PracticeCard';
 import { pendingStops } from './derive';
 import { isLive, liveLabel, sortedStops, type Trip } from './types';
@@ -313,6 +314,8 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
 /** Sin salidas abiertas: se explica en vez de dejar el espacio en blanco (en la demo, se pueden simular). */
 function NoOpenTrips() {
   const router = useRouter();
+  // Quien ya practicó ve como siguiente paso las salidas simuladas en vivo.
+  const { practiced } = useGuide();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   return (
@@ -337,7 +340,7 @@ function NoOpenTrips() {
             setMessage(created === null ? 'No se pudo simular. Prueba otra vez.' : null);
             router.refresh();
           }}
-          className="btn-ghost mt-3 w-full disabled:opacity-60"
+          className={`${practiced ? 'btn-primary' : 'btn-ghost'} mt-3 w-full disabled:opacity-60`}
         >
           {busy ? 'Simulando…' : 'Ver salidas simuladas en vivo (demo)'}
         </button>

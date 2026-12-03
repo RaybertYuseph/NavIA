@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/icons';
 import { NaviaAgent } from '@/features/brand/NaviaAgent';
+import { saveTour } from './demoProgress';
 import { useTypewriter } from './useTypewriter';
 
 /**
@@ -49,7 +50,14 @@ export function Practice({ view, onClose, onDone }: { view: PracticeView; onClos
   const steps = PRACTICE[view];
   const [i, setI] = useState(0);
   const step = steps[i];
-  const next = () => (i + 1 < steps.length ? setI(i + 1) : onDone());
+  const next = () => {
+    if (i + 1 < steps.length) return setI(i + 1);
+    saveTour(view, i, steps.length, true);
+    onDone();
+  };
+
+  // «Tu avance en la demo» muestra cuánto de la práctica hizo (y la da por completa al terminar).
+  useEffect(() => saveTour(view, i, steps.length), [view, i, steps.length]);
 
   useEffect(() => {
     if (!step.auto) return;
