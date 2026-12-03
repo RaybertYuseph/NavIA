@@ -49,6 +49,18 @@ export function pendingStops(trip: Trip) {
   return i < 0 ? stops : stops.slice(i + 1);
 }
 
+/**
+ * Paradas donde el estudiante puede marcar «Estoy aquí». En la ida (hacia la universidad) son las
+ * de recogida, sin la última (la universidad es el destino). En el regreso todos abordan en la
+ * universidad, la primera parada; las demás son de bajada. set_my_wait (0024) valida lo mismo.
+ */
+export function boardingStops(trip: Trip) {
+  const all = sortedStops(trip);
+  const pending = pendingStops(trip);
+  if (trip.routes?.direction === 'regreso') return pending.filter((s) => s.id === all[0]?.id);
+  return pending.filter((s) => s.id !== all[all.length - 1]?.id);
+}
+
 /** Estudiantes en espera por ruta y por parada, sumando todas las salidas de hoy de esa ruta. */
 export function waitingByRoute(trips: Trip[]) {
   return groupByRoute(trips).map(({ route, trips: rt }) => {

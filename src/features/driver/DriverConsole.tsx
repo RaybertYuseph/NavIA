@@ -144,10 +144,14 @@ function TripControls({ trip, next, onGo }: { trip: Trip; next: Trip | null; onG
   const router = useRouter();
   // Si el fiscal reinició la demo, esta salida ya no existe: se descarta lo pendiente de enviar
   // y la consola vuelve a "Estoy disponible".
-  const waiting = useWaiting(trip.id, trip.waiting, state.status !== 'finalizada' && state.status !== 'cancelada', () => {
+  const { waiting, dropping } = useWaiting(trip.id, trip.waiting, state.status !== 'finalizada' && state.status !== 'cancelada', () => {
     void db.queue.where('trip_id').equals(trip.id).delete().finally(() => router.refresh());
   });
   const waitingAt = (stopId: string | undefined) => (stopId ? (waiting[stopId] ?? 0) : 0);
+  // Regreso: todos abordan en la universidad (primera parada); en las demás se ve cuántos se bajan.
+  const back = trip.routes?.direction === 'regreso';
+  const droppingAt = (stopId: string | undefined) => (stopId ? (dropping[stopId] ?? 0) : 0);
+  const isDropStop = (stopId: string | undefined) => back && !!stopId && stopId !== stops[0]?.id;
   const totalAhead = stops.slice(currentIdx + 1).reduce((a, s) => a + waitingAt(s.id), 0);
 
   function remember(next: DriverState, at: string) {
@@ -266,7 +270,13 @@ function TripControls({ trip, next, onGo }: { trip: Trip; next: Trip | null; onG
             {action.type === 'en_parada' && (
               <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-white/25 px-3 py-1 text-sm font-bold">
                 <Icon name="users" className="h-4 w-4" />
-                {waitingAt(action.stop?.id) === 0 ? 'Nadie marcó esta parada' : `${waitingAt(action.stop?.id)} esperando ahí`}
+                {isDropStop(action.stop?.id)
+                  ? droppingAt(action.stop?.id) === 0
+                    ? 'Nadie marcó que se baja aquí'
+                    : `${droppingAt(action.stop?.id)} se ${droppingAt(action.stop?.id) === 1 ? 'baja' : 'bajan'} aquí`
+                  : waitingAt(action.stop?.id) === 0
+                    ? 'Nadie marcó esta parada'
+                    : `${waitingAt(action.stop?.id)} esperando ahí`}
               </span>
             )}
           </button>
@@ -354,14 +364,22 @@ function TripControls({ trip, next, onGo }: { trip: Trip; next: Trip | null; onG
                 </span>
                 )}
                 <span className={done ? 'text-slate-400 line-through decoration-slate-300' : here || isNext ? 'font-bold' : 'font-medium'}>{s.name}</span>
-                {!done && (
-                  <span
-                    className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${waitingAt(s.id) > 0 ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-400'}`}
-                    aria-label={`${waitingAt(s.id)} esperando`}
-                  >
-                    <Icon name="users" className="h-3.5 w-3.5" /> {waitingAt(s.id)}
-                  </span>
-                )}
+                {!done &&
+                  (isDropStop(s.id) ? (
+                    <span
+                      className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${droppingAt(s.id) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-400'}`}
+                      aria-label={`${droppingAt(s.id)} se bajan`}
+                    >
+                      <span aria-hidden>⬇</span> {droppingAt(s.id)}
+                    </span>
+                  ) : (
+                    <span
+                      className={`ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${waitingAt(s.id) > 0 ? 'bg-cyan-100 text-cyan-800' : 'bg-slate-100 text-slate-400'}`}
+                      aria-label={`${waitingAt(s.id)} esperando`}
+                    >
+                      <Icon name="users" className="h-3.5 w-3.5" /> {waitingAt(s.id)}
+                    </span>
+                  ))}
               </li>
             );
           })}

@@ -9,10 +9,11 @@ import { formatHour } from '@/lib/time';
 import { useGuide } from '@/features/guide/GuideProvider';
 import { PracticeCard } from '@/features/guide/PracticeCard';
 import { WAIT_RANGE_LABEL, WAIT_RANGE_M } from '@/lib/waitRange';
-import { pendingStops } from './derive';
+import { boardingStops } from './derive';
 import { isLive, liveLabel, sortedStops, type Trip } from './types';
 
-type MyWait = { trip_id: string; stop_id: string };
+/** dropoff_stop_id: en el regreso, la parada donde se baja (0024). */
+type MyWait = { trip_id: string; stop_id: string; dropoff_stop_id?: string | null };
 type Point = { lat: number; lng: number };
 
 const DEMO = process.env.NEXT_PUBLIC_DEMO === '1';
@@ -62,10 +63,11 @@ function howFar(m: number) {
  */
 export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferredTripId: string | null }) {
   // Solo salidas con unidad confirmada o en camino: las que esperan unidad no tienen hora segura.
-  const open = trips.filter((t) => (t.vehicle_id && pendingStops(t).length > 0) || isLive(t));
+  const open = trips.filter((t) => (t.vehicle_id && boardingStops(t).length > 0) || isLive(t));
   const [wait, setWait] = useState<MyWait | null>(null);
   const [tripId, setTripId] = useState<string | null>(null);
   const [stopId, setStopId] = useState<string>('');
+  const [dropId, setDropId] = useState<string>('');
   const [busy, setBusy] = useState<false | 'gps' | 'save'>(false);
   const [error, setError] = useState<string | null>(null);
   /** Cada búsqueda de GPS tiene un número; si llega una más nueva (o "Simular"), la vieja se ignora. */
@@ -113,6 +115,10 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
   const pickable = (id: string | null) => open.find((t) => t.id === id) ?? null;
   const trip = waitTrip ?? pickable(tripId) ?? pickable(preferredTripId) ?? open[0] ?? null;
   if (!trip) return <NoOpenTrips />;
+  // Regreso: se aborda en la universidad (primera parada) y se elige dónde bajarse.
+  const back = trip.routes?.direction === 'regreso';
+  const dropChoices = back ? sortedStops(trip).slice(1) : [];
+  const dropStop = dropChoices.find((s) => s.id === dropId);
 
   async function save(next: MyWait | null, at?: Point) {
     if (!trip) return;
@@ -120,13 +126,16 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     setError(null);
     const supabase = createClient();
     const args = { p_trip_id: next?.trip_id ?? trip.id, p_stop_id: next?.stop_id ?? null };
-    let { error: e } = await supabase.rpc('set_my_wait', { ...args, p_lat: at?.lat ?? null, p_lng: at?.lng ?? null });
+    const located = { ...args, p_lat: at?.lat ?? null, p_lng: at?.lng ?? null };
+    let { error: e } = await supabase.rpc('set_my_wait', next?.dropoff_stop_id ? { ...located, p_dropoff_stop_id: next.dropoff_stop_id } : located);
+    // Base sin la 0024 (sin bajada): se guarda la espera sin la parada de bajada.
+    if (e?.code === 'PGRST202' && next?.dropoff_stop_id) ({ error: e } = await supabase.rpc('set_my_wait', located));
     // Base sin la migración 0006 (set_my_wait de dos argumentos): se guarda igual, validado solo aquí.
     if (e?.code === 'PGRST202') ({ error: e } = await supabase.rpc('set_my_wait', args));
     setBusy(false);
     if (e)
       return setError(
-        e.hint === 'fuera_de_rango' ? `${e.message}.` : e.hint === 'pendiente' ? PENDING : 'No se pudo guardar. Revisa tu conexión y prueba otra vez.',
+        e.hint === 'fuera_de_rango' || e.hint === 'sin_bajada' || e.hint === 'solo_universidad' || e.hint === 'es_destino' ? `${e.message}.` : e.hint === 'pendiente' ? PENDING : 'No se pudo guardar. Revisa tu conexión y prueba otra vez.',
       );
     setWait(next);
   }
@@ -151,7 +160,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
       setBusy(false);
       return setError(`${OUT_OF_RANGE} Ahora estás a unos ${howFar(d)}.`);
     }
-    await save({ trip_id: trip.id, stop_id: stop.id }, at);
+    await save({ trip_id: trip.id, stop_id: stop.id, dropoff_stop_id: back ? dropId || null : null }, at);
   }
 
   if (wait && waitTrip) {
@@ -173,6 +182,7 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
               setWait(null);
               setTripId(null);
               setStopId('');
+              setDropId('');
               setError(null);
             }}
             className="btn-ghost mt-3 w-full"
@@ -189,6 +199,9 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
           <div>
             <p className="text-sm text-slate-500">Esperas en</p>
             <p className="text-xl font-extrabold">{mine?.name}</p>
+            {wait.dropoff_stop_id && (
+              <p className="text-sm font-semibold text-amber-700">Te bajas en {stops.find((s) => s.id === wait.dropoff_stop_id)?.name}</p>
+            )}
             <p className="text-sm text-slate-600">
               Salida {formatHour(trip.scheduled_at)} · {trip.routes?.name}
             </p>
@@ -219,8 +232,9 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
     );
   }
 
-  const choices = pendingStops(trip);
-  const chosen = choices.find((s) => s.id === stopId);
+  const choices = boardingStops(trip);
+  // En el regreso la única parada para abordar es la universidad: queda elegida sola.
+  const chosen = choices.find((s) => s.id === stopId) ?? (choices.length === 1 ? choices[0] : undefined);
   return (
     <Card>
       <form
@@ -237,18 +251,21 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
           onChange={(id) => {
             setTripId(id);
             setStopId('');
+            setDropId('');
             setError(null);
           }}
         />
         <fieldset>
-          <legend className="text-sm font-semibold text-slate-600">¿En qué parada estás?</legend>
+          <legend className="text-sm font-semibold text-slate-600">{back ? 'De regreso, todos abordan en' : '¿En qué parada estás?'}</legend>
           {choices.length === 0 ? (
-            <p className="mt-1.5 text-sm text-slate-500">La camioneta ya pasó por todas las paradas de esta salida.</p>
+            <p className="mt-1.5 text-sm text-slate-500">
+              {back ? 'Esta salida ya arrancó desde la universidad.' : 'La camioneta ya pasó por todas las paradas de recogida de esta salida.'}
+            </p>
           ) : (
             <ul className="mt-1.5 flex flex-col gap-1.5">
               {choices.map((s) => {
                 const n = trip.waiting?.[s.id] ?? 0;
-                const active = s.id === stopId;
+                const active = s.id === chosen?.id;
                 return (
                   <li key={s.id}>
                     <button
@@ -278,9 +295,37 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
             </ul>
           )}
         </fieldset>
+        {back && choices.length > 0 && (
+          <fieldset>
+            <legend className="text-sm font-semibold text-slate-600">¿Dónde te bajas?</legend>
+            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+              {dropChoices.map((s) => {
+                const active = s.id === dropId;
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        setDropId(s.id);
+                        setError(null);
+                      }}
+                      className={`rounded-full px-3 py-1.5 text-sm transition active:scale-95 ${
+                        active ? 'bg-amber-100 font-bold text-amber-900 ring-2 ring-amber-400' : 'bg-slate-50 font-medium text-slate-700 ring-1 ring-slate-200'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {s.name.replace(/\s*·\s*salida$/i, '')}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        )}
         <button
           type="submit"
-          disabled={!!busy || !chosen}
+          disabled={!!busy || !chosen || (back && !dropStop)}
           className="btn-primary mt-1"
         >
           {busy === 'gps' ? 'Buscando tu ubicación…' : busy === 'save' ? 'Guardando…' : '📍 Estoy aquí'}
@@ -293,11 +338,11 @@ export function WaitAtStop({ trips, preferredTripId }: { trips: Trip[]; preferre
         {DEMO && (
           <button
             type="button"
-            disabled={busy === 'save' || !chosen}
+            disabled={busy === 'save' || !chosen || (back && !dropStop)}
             onClick={() => {
               if (!chosen) return;
               search.current++; // cancela la búsqueda de GPS en curso
-              void save({ trip_id: trip.id, stop_id: chosen.id }, chosen);
+              void save({ trip_id: trip.id, stop_id: chosen.id, dropoff_stop_id: back ? dropId || null : null }, chosen);
             }}
             className="btn-ghost text-sm disabled:opacity-50"
           >
